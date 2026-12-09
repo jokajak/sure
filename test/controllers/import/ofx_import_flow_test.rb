@@ -12,8 +12,12 @@ class Import::OfxImportFlowTest < ActionDispatch::IntegrationTest
     assert_select 'form[action*="TransactionImport"]', 1
     assert_select 'form[action*="OfxImport"]', 0
 
-    post imports_url, params: { import: { type: "TransactionImport" } }
-    draft = @user.family.imports.where(type: "TransactionImport").sole
+    drafts = @user.family.imports.where(type: "TransactionImport")
+    existing_ids = drafts.ids
+    assert_difference "TransactionImport.count", 1 do
+      post imports_url, params: { import: { type: "TransactionImport" } }
+    end
+    draft = drafts.where.not(id: existing_ids).sole
     assert_redirected_to import_upload_url(draft)
     follow_redirect!
     assert_match "Upload OFX or QFX", response.body
