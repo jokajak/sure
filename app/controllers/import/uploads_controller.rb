@@ -117,7 +117,7 @@ class Import::UploadsController < ApplicationController
       @import.stage!(file: upload_params[:import_file], destination: destination)
       redirect_to import_clean_path(@import)
     rescue OfxParser::Error => error
-      flash.now[:alert] = t("imports.ofx.errors.#{error.message}")
+      flash.now[:alert] = t("imports.ofx.errors.#{error.message}", default: t("imports.ofx.errors.invalid_file"))
       render :show, status: :unprocessable_entity
     end
 

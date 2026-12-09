@@ -32,6 +32,21 @@ class OfxParserTest < Minitest::Test
     assert_equal parse(File.binread(File.join(FIXTURES, "bank.ofx"))), OfxParser.read(xml, max_rows: 10)
   end
 
+  def test_comma_decimals_latin1_charsets_and_unknown_empty_tags
+    statement = ->(header, amount, extra = "") do
+      "OFXHEADER:100\r\nDATA:OFXSGML\r\n#{header}\r\n\r\n<OFX>\r\n<BANKMSGSRSV1><STMTTRNRS><STMTRS><CURDEF>BRL\r\n" \
+        "<BANKACCTFROM><BANKID>1<ACCTID>123\r\n</BANKACCTFROM><BANKTRANLIST>\r\n" \
+        "<STMTTRN>\r\n<TRNTYPE>DEBIT\r\n<DTPOSTED>20261101120000[-3:BRT]\r\n<TRNAMT>#{amount}\r\n<FITID>A1\r\n#{extra}" \
+        "<MEMO>Padaria S\xE3o Jo\xE3o\r\n</STMTTRN>\r\n</BANKTRANLIST></STMTRS></STMTTRNRS></BANKMSGSRSV1></OFX>".b
+    end
+
+    [ "CHARSET:1252", "CHARSET:ISO-8859-1", "CHARSET:8859-1", "CHARSET:NONE" ].each do |header|
+      row = parse(statement.(header, "-12,50", "<SIC>\r\n")).fetch("transactions").first
+      assert_equal "-12.5", row.fetch("amount"), header
+      assert_equal "Padaria S\u00E3o Jo\u00E3o", row.fetch("notes"), header
+    end
+  end
+
   def test_rejects_doctype
     error = assert_raises(OfxParser::Error) { parse("<!DOCTYPE OFX><OFX/>") }
     assert_equal "invalid_file", error.message

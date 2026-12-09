@@ -3,6 +3,7 @@ require "date"
 require "digest"
 require "json"
 require "nokogiri"
+require "set"
 
 # Reads one posted bank or credit-card statement. QFX uses the same OFX
 # transaction aggregates; Quicken's extra sign-on fields are not needed here.
@@ -64,6 +65,8 @@ module OfxParser
       raise Error, :invalid_transaction unless date
 
       raw_amount = value(record, "TRNAMT")
+      # Some banks, notably Brazilian ones, use a comma as the decimal mark.
+      raw_amount = raw_amount.tr(",", ".") if raw_amount.match?(/\A[+-]?\d{1,15},\d{1,4}\z/)
       raise Error, :invalid_transaction unless raw_amount.match?(/\A[+-]?(?:\d{1,15}(?:\.\d{0,4})?|\.\d{1,4})\z/)
 
       # The destination account scopes the entry index. The source account ID
@@ -104,22 +107,29 @@ module OfxParser
     header = bytes.byteslice(0, 4096).split("<OFX".b, 2).first.to_s
     encoding = if header.match?(/^CHARSET\s*:\s*1252\s*$/i)
       "Windows-1252"
-    elsif header.match?(/^CHARSET\s*:\s*8859-1\s*$/i)
+    elsif header.match?(/^CHARSET\s*:\s*(?:ISO-)?8859-1\s*$/i)
       "ISO-8859-1"
-    else
-      "UTF-8"
+    end
+
+    # Files without a usable CHARSET are UTF-8 when their bytes are valid
+    # UTF-8; otherwise they are almost always Windows-1252.
+    unless encoding
+      encoding = bytes.dup.force_encoding("UTF-8").valid_encoding? ? "UTF-8" : "Windows-1252"
     end
     bytes.force_encoding(encoding).encode("UTF-8").delete_prefix("\uFEFF")
   end
 
   def sgml_to_xml(text)
     # OFX 1.x omits closing tags for scalar values, not aggregates. Convert
-    # each scalar before using the same strict XML reader as OFX 2.x.
+    # each scalar before using the same strict XML reader as OFX 2.x. An
+    # empty tag is an aggregate only if the file closes that tag somewhere,
+    # so unknown empty scalars are closed too.
+    closed = text.scan(%r{</([A-Za-z][A-Za-z0-9.]*)\s*>}).flatten.to_set
     text.gsub(%r{<([A-Za-z][A-Za-z0-9.]*)>([^<]*)(</\1>)?}) do |match|
       tag = Regexp.last_match(1)
       value = Regexp.last_match(2)
       terminated = Regexp.last_match(3)
-      next match if value.strip.empty? && !SGML_SCALARS.include?(tag)
+      next match if value.strip.empty? && closed.include?(tag) && !SGML_SCALARS.include?(tag)
 
       escaped = value.gsub(/&(?!amp;|lt;|gt;|quot;|apos;|#\d+;|#x[0-9a-fA-F]+;)/, "&amp;")
       "<#{tag}>#{escaped}#{terminated || "</#{tag}>"}"
