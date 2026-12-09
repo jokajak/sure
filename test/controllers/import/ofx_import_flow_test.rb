@@ -19,7 +19,7 @@ class Import::OfxImportFlowTest < ActionDispatch::IntegrationTest
     assert_match "Upload OFX or QFX", response.body
     assert_select 'input[type="file"][id="import_import_file_csv"]'
     assert_select 'textarea[name="import[raw_file_str]"]'
-    assert_select 'form[action=?]', import_upload_path(draft, tab: "ofx-upload") do
+    assert_select "form[action=?]", import_upload_path(draft, tab: "ofx-upload") do
       assert_select 'input[type=file][accept=".ofx,.qfx"]'
       assert_select 'select[name="import[account_id]"]'
     end
@@ -69,7 +69,7 @@ class Import::OfxImportFlowTest < ActionDispatch::IntegrationTest
     end
 
     assert_response :unprocessable_entity
-    assert_select 'form[action=?]', import_upload_path(draft, tab: "ofx-upload") do
+    assert_select "form[action=?]", import_upload_path(draft, tab: "ofx-upload") do
       assert_select 'input[type=file][accept=".ofx,.qfx"]'
     end
     assert_not draft.reload.uploaded?
