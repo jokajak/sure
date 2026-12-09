@@ -27,7 +27,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Record the fork image version
-        run: printf 'fork-%s\n' "$GITHUB_SHA" > .sure-version
+        run: printf '%s-alpha\n' "$(date -u +%Y.%-m.%-d)" > .sure-version
       - uses: docker/setup-qemu-action@29109295f81e9208d7d86ff1c6c12d2833863392 # v3.6.0
         with:
           platforms: arm64
