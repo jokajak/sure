@@ -122,7 +122,9 @@
   </div>
 
 <% else %>
-  <%# ── Standard CSV upload ── %>
+  <%# ── Standard upload (including OFX/QFX for transactions) ── %>
+  <% transaction_import = @import.is_a?(TransactionImport) %>
+  <% active_tab = !transaction_import && params[:tab] == "ofx-upload" ? "csv-upload" : params[:tab] || "csv-upload" %>
   <div class="space-y-4" data-controller="drag-and-drop-import">
     <!-- Overlay -->
     <%= render "imports/drag_drop_overlay", title: t(".drop_csv_title"), subtitle: t(".drop_csv_subtitle") %>
@@ -133,10 +135,13 @@
         <p class="text-secondary text-sm"><%= t(".description") %></p>
       </div>
 
-      <%= render DS::Tabs.new(active_tab: params[:tab] || "csv-upload", url_param_key: "tab", testid: "import-tabs") do |tabs| %>
+      <%= render DS::Tabs.new(active_tab: active_tab, url_param_key: "tab", testid: "import-tabs") do |tabs| %>
         <% tabs.with_nav do |nav| %>
           <% nav.with_btn(id: "csv-upload", label: t(".upload_csv_tab")) %>
           <% nav.with_btn(id: "csv-paste", label: t(".copy_paste_tab")) %>
+          <% if transaction_import %>
+            <% nav.with_btn(id: "ofx-upload", label: t("imports.ofx.upload_tab")) %>
+          <% end %>
         <% end %>
 
         <% tabs.with_panel(tab_id: "csv-upload") do %>
@@ -186,6 +191,12 @@
                          "data-auto-submit-form-target": "auto" %>
 
             <%= form.submit t(".upload_csv_button"), disabled: @import.complete? %>
+          <% end %>
+        <% end %>
+
+        <% if transaction_import %>
+          <% tabs.with_panel(tab_id: "ofx-upload") do %>
+            <%= render "import/uploads/ofx", import: @import, embedded: true %>
           <% end %>
         <% end %>
       <% end %>

@@ -1,16 +1,23 @@
-<%# locals: (import:) %>
+<%# locals: (import:, embedded: false) %>
+<% destinations = OfxImport.destination_accounts(Current.user).alphabetically.pluck(:name, :id) %>
 <div class="space-y-4 mx-auto max-w-md">
   <div class="text-center space-y-2">
-    <h1 class="text-3xl text-primary font-medium"><%= t("imports.ofx.title") %></h1>
+    <% unless embedded %>
+      <h1 class="text-3xl text-primary font-medium"><%= t("imports.ofx.title") %></h1>
+    <% end %>
     <p class="text-secondary text-sm"><%= t("imports.ofx.description") %></p>
   </div>
 
-  <%= styled_form_with model: import, scope: :import, url: import_upload_path(import), multipart: true, class: "space-y-4" do |form| %>
-    <%= form.select :account_id,
-          OfxImport.destination_accounts(Current.user).alphabetically.pluck(:name, :id),
+  <% if destinations.empty? %>
+    <p class="text-sm text-secondary"><%= t("imports.ofx.requires_account") %></p>
+  <% else %>
+    <%= styled_form_with model: import, scope: :import, url: import_upload_path(import, tab: ("ofx-upload" if embedded)), multipart: true, class: "space-y-4" do |form| %>
+      <%= form.select :account_id,
+          destinations,
           { label: t("imports.ofx.account"), include_blank: true },
           required: true %>
-    <%= form.file_field :import_file, accept: ".ofx,.qfx", required: true, label: t("imports.ofx.file") %>
-    <%= form.submit t("imports.ofx.preview"), disabled: import.configuration_locked? %>
+      <%= form.file_field :import_file, id: "import_import_file_ofx", accept: ".ofx,.qfx", required: true, label: t("imports.ofx.file") %>
+      <%= form.submit t("imports.ofx.preview"), disabled: import.configuration_locked? %>
+    <% end %>
   <% end %>
 </div>

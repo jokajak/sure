@@ -3,6 +3,7 @@ en:
   imports:
     ofx:
       title: "OFX or QFX"
+      upload_tab: "Upload OFX or QFX"
       description: "Choose an existing bank or credit card account and upload an OFX or QFX file of its posted transactions."
       requires_account: "Add a bank or credit card account to unlock this option."
       account: Destination account

@@ -26,6 +26,8 @@ export default class extends Controller {
   }
 
   dragEnter(event) {
+    if (!this.formTarget.getClientRects().length) return
+
     event.preventDefault()
     this.dragDepth++
     if (this.dragDepth === 1) {
@@ -34,10 +36,14 @@ export default class extends Controller {
   }
 
   dragOver(event) {
+    if (!this.formTarget.getClientRects().length) return
+
     event.preventDefault()
   }
 
   dragLeave(event) {
+    if (!this.formTarget.getClientRects().length) return
+
     event.preventDefault()
     this.dragDepth--
     if (this.dragDepth <= 0) {
@@ -47,6 +53,8 @@ export default class extends Controller {
   }
 
   drop(event) {
+    if (!this.formTarget.getClientRects().length) return
+
     event.preventDefault()
     this.dragDepth = 0
     this.overlayTarget.classList.add("hidden")
