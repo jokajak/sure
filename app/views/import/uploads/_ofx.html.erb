@@ -1,0 +1,16 @@
+<%# locals: (import:) %>
+<div class="space-y-4 mx-auto max-w-md">
+  <div class="text-center space-y-2">
+    <h1 class="text-3xl text-primary font-medium"><%= t("imports.ofx.title") %></h1>
+    <p class="text-secondary text-sm"><%= t("imports.ofx.description") %></p>
+  </div>
+
+  <%= styled_form_with model: import, scope: :import, url: import_upload_path(import), multipart: true, class: "space-y-4" do |form| %>
+    <%= form.select :account_id,
+          OfxImport.destination_accounts(Current.user).alphabetically.pluck(:name, :id),
+          { label: t("imports.ofx.account"), include_blank: true },
+          required: true %>
+    <%= form.file_field :import_file, accept: ".ofx,.qfx", required: true, label: t("imports.ofx.file") %>
+    <%= form.submit t("imports.ofx.preview"), disabled: import.configuration_locked? %>
+  <% end %>
+</div>

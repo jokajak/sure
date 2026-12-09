@@ -25,7 +25,9 @@ class Import::UploadsController < ApplicationController
   end
 
   def update
-    if @import.is_a?(QifImport)
+    if @import.is_a?(OfxImport)
+      handle_ofx_upload
+    elsif @import.is_a?(QifImport)
       handle_qif_upload
     elsif @import.is_a?(SureImport)
       update_sure_import_upload
@@ -104,6 +106,19 @@ class Import::UploadsController < ApplicationController
 
     def set_import
       @import = viewable_imports.find(params[:import_id])
+    end
+
+    def handle_ofx_upload
+      unless @import.accounts_writable_by?(Current.user)
+        redirect_to import_path(@import), alert: t("accounts.not_authorized") and return
+      end
+
+      destination = OfxImport.destination_accounts(Current.user).find_by(id: import_account_id)
+      @import.stage!(file: upload_params[:import_file], destination: destination)
+      redirect_to import_path(@import)
+    rescue OfxParser::Error => error
+      flash.now[:alert] = t("imports.ofx.errors.#{error.message}")
+      render :show, status: :unprocessable_entity
     end
 
     def handle_qif_upload

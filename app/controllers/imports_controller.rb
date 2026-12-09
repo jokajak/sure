@@ -13,6 +13,12 @@ class ImportsController < ApplicationController
   requires_ai :extract_pdf, only: :reread
 
   def update
+    if @import.is_a?(OfxImport)
+      return redirect_to import_path(@import), alert: t("imports.update.account_locked") if @import.configuration_locked?
+
+      return redirect_to import_upload_path(@import)
+    end
+
     # Handle both pdf_import[account_id] and import[account_id] param formats
     account_id = params.dig(:pdf_import, :account_id) || params.dig(:import, :account_id)
 
@@ -44,7 +50,7 @@ class ImportsController < ApplicationController
     # A failed import can stop being publishable, for example when a Monarch
     # destination gained trades. The import page then sends it back to the
     # step that needs a new choice.
-    return redirect_to import_path(@import) if @import.failed? && !@import.publishable?
+    return redirect_to import_path(@import) if (@import.failed? || @import.is_a?(OfxImport)) && !@import.publishable?
 
     @import.publish_later
 
@@ -58,6 +64,8 @@ class ImportsController < ApplicationController
   rescue Import::MaxRowCountExceededError
     redirect_back_or_to import_path(@import), alert: t(".max_rows_exceeded", max: @import.max_row_count)
   rescue Import::InvalidRowDataError => error
+    return redirect_to import_path(@import), alert: error.message if @import.is_a?(OfxImport)
+
     redirect_to import_clean_path(@import, view: "errors"), alert: error.message
   end
 
@@ -143,6 +151,11 @@ class ImportsController < ApplicationController
 
     type = params.dig(:import, :type).to_s
     type = "TransactionImport" unless Import::TYPES.include?(type)
+
+    if type == "OfxImport"
+      import = Current.family.imports.create!(type: type)
+      return redirect_to import_upload_path(import)
+    end
 
     account = accessible_accounts.find_by(id: params.dig(:import, :account_id))
     import = Current.family.imports.create!(

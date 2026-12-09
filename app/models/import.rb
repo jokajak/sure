@@ -52,7 +52,7 @@ class Import < ApplicationRecord
 
   DOCUMENT_TYPES = %w[bank_statement credit_card_statement investment_statement financial_document contract other].freeze
 
-  TYPES = %w[TransactionImport TradeImport AccountImport MintImport ActualImport YnabImport MonarchImport CategoryImport RuleImport MerchantImport PdfImport QifImport SureImport].freeze
+  TYPES = %w[TransactionImport TradeImport AccountImport MintImport ActualImport YnabImport MonarchImport CategoryImport RuleImport MerchantImport PdfImport QifImport SureImport OfxImport].freeze
   # Imports that write family-wide configuration (categories, tags, rules,
   # merchants), which guests may view but not change.
   FAMILY_CONFIG_TYPES = %w[CategoryImport MerchantImport RuleImport SureImport MonarchImport].freeze
@@ -113,6 +113,8 @@ class Import < ApplicationRecord
     family_imports = where(family_id: user.family_id)
     family_imports.where(account_statement_id: nil)
       .or(family_imports.where(account_statement_id: AccountStatement.viewable_by(user).select(:id)))
+      .where("imports.type != ? OR imports.account_id IS NULL OR imports.account_id IN (?)",
+        "OfxImport", Account.accessible_by(user).select(:id))
   }
 
   enum :status, {

@@ -8,6 +8,8 @@ class Import::ConfigurationsController < ApplicationController
   before_action :require_import_editable!, only: :update
 
   def show
+    return redirect_to import_path(@import) if @import.is_a?(OfxImport)
+
     # PDF imports are auto-configured from AI extraction, skip to clean step
     redirect_to import_clean_path(@import) and return if @import.is_a?(PdfImport)
     redirect_to import_qif_category_selection_path(@import) and return if @import.is_a?(QifImport)
@@ -20,6 +22,8 @@ class Import::ConfigurationsController < ApplicationController
   end
 
   def update
+    return redirect_to import_path(@import) if @import.is_a?(OfxImport)
+
     if @import.is_a?(MonarchImport)
       @import.apply_account_choices!(monarch_choices, target_accounts: monarch_target_accounts)
       redirect_to import_path(@import), notice: t(".monarch_success")
