@@ -25,6 +25,14 @@
     ) %>
   <% end %>
 
+  <% if import.is_a?(OfxImport) %>
+    <%= render DS::Alert.new(
+      variant: :info,
+      title: t("imports.ofx.destination", account: import.account.name),
+      message: t("imports.ofx.already_imported", count: import.already_imported_count)
+    ) %>
+  <% end %>
+
   <% if import.is_a?(MonarchImport) %>
     <% review = import.review %>
     <% if review[:existing_account_names].any? %>
@@ -127,7 +135,7 @@
     </div>
   </div>
 
-  <% if import_summary_empty && !import.changes_existing_records? %>
+  <% if (import.is_a?(OfxImport) && !import.publishable?) || (import_summary_empty && !import.changes_existing_records?) %>
     <%= render DS::Link.new(text: t(".back_to_imports"), href: imports_path, variant: :secondary, full_width: true) %>
   <% else %>
     <%= render DS::Button.new(text: t(".publish_import"), href: publish_import_path(import), method: :post, full_width: true) %>

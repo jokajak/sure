@@ -8,6 +8,8 @@ class Import::ConfigurationsController < ApplicationController
   before_action :require_import_editable!, only: :update
 
   def show
+    return redirect_to ofx_next_step_path if @import.is_a?(OfxImport)
+
     # PDF imports are auto-configured from AI extraction, skip to clean step
     redirect_to import_clean_path(@import) and return if @import.is_a?(PdfImport)
     redirect_to import_qif_category_selection_path(@import) and return if @import.is_a?(QifImport)
@@ -20,6 +22,8 @@ class Import::ConfigurationsController < ApplicationController
   end
 
   def update
+    return redirect_to ofx_next_step_path if @import.is_a?(OfxImport)
+
     if @import.is_a?(MonarchImport)
       @import.apply_account_choices!(monarch_choices, target_accounts: monarch_target_accounts)
       redirect_to import_path(@import), notice: t(".monarch_success")
@@ -41,6 +45,11 @@ class Import::ConfigurationsController < ApplicationController
   private
     def set_import
       @import = viewable_imports.find(params[:import_id])
+    end
+
+    # OFX imports are configured by their upload.
+    def ofx_next_step_path
+      @import.configured? ? import_clean_path(@import) : import_upload_path(@import)
     end
 
     # Existing accounts a Monarch account can go into: the manual ones this

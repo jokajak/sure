@@ -1,0 +1,28 @@
+---
+en:
+  imports:
+    ofx:
+      title: "OFX or QFX"
+      description: "Choose an existing bank or credit card account and upload an OFX or QFX file of its posted transactions."
+      requires_account: "Add a bank or credit card account to unlock this option."
+      account: Destination account
+      file: OFX or QFX file
+      preview: Preview import
+      destination: "Import into %{account}"
+      already_imported:
+        one: "1 transaction already imported"
+        other: "%{count} transactions already imported"
+      transaction: Bank transaction
+      errors:
+        invalid_file: "Select a valid OFX or QFX file with an account ID and currency."
+        missing_file: "Select an OFX or QFX file."
+        too_large: "The file must be 10 MB or smaller."
+        single_statement: "Export one bank or credit card account per file. Investment statements aren’t supported."
+        empty: "This file contains no posted transactions."
+        too_many_rows: "This file has too many transactions. Try exporting a shorter date range."
+        missing_id: "A transaction is missing a single valid bank transaction ID. Nothing was imported."
+        conflicting_id: "Two rows have the same bank transaction ID but different details. Nothing was imported."
+        correction: "This file contains a bank correction that can’t be imported safely. Nothing was imported."
+        invalid_transaction: "A transaction has an invalid date or amount. Nothing was imported."
+        wrong_account: "Choose an existing bank or credit card account with the same type and currency as the file."
+        locked: "This import is running or already complete."
