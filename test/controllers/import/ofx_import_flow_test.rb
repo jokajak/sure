@@ -38,6 +38,8 @@ class Import::OfxImportFlowTest < ActionDispatch::IntegrationTest
     end
     assert_redirected_to import_url(import)
     assert import.reload.complete?
+    assert_nil import.raw_file_str
+    refute_includes import.extracted_data.to_json, "test-account-001"
   end
 
   test "does not accept an account the uploader cannot write to" do

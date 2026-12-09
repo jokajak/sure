@@ -18,8 +18,7 @@ module OfxParser
     read(normalize(bytes), max_rows: max_rows)
   end
 
-  # Decodes an upload and converts OFX 1.x SGML to XML, so the stored copy is
-  # UTF-8 XML that read can parse again without the original header.
+  # Decodes an upload and converts OFX 1.x SGML to UTF-8 XML for parsing.
   def normalize(bytes)
     text = utf8(bytes)
     raise Error, :invalid_file if text.match?(/<!DOCTYPE|<!ENTITY/i)

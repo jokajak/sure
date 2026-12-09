@@ -18,7 +18,27 @@ class OfxImportTest < ActiveSupport::TestCase
     assert_equal({ transactions: 2 }, import.dry_run)
   end
 
-  test "imports edited rows and keeps the bank transaction id" do
+  test "persists only hashed source IDs through staging and publishing for OFX and QFX" do
+    [ [ "bank.ofx", @account, "test-account-001" ],
+      [ "card.qfx", accounts(:credit_card), "test-card-001" ] ].each do |fixture, destination, source_account_id|
+      import = stage(file_fixture("imports/#{fixture}").read, destination).reload
+
+      assert_nil import.raw_file_str
+      assert_equal %w[currency external_ids kind], import.extracted_data.keys.sort
+      ids = import.extracted_data.fetch("external_ids")
+      assert_equal import.rows_count, ids.size
+      ids.each { |id| assert_match(/\A[0-9a-f]{64}\z/, id) }
+      refute_includes import.attributes.to_json, source_account_id
+      refute_includes import.rows.map(&:attributes).to_json, source_account_id
+
+      import.import!
+
+      assert_equal ids.sort, import.entries.pluck(:external_id).sort
+      refute_includes import.entries.map(&:attributes).to_json, source_account_id
+    end
+  end
+
+  test "imports edited rows and keeps the hashed transaction id" do
     import = stage(file_fixture("imports/bank.ofx").read)
     import.rows.ordered.first.update!(name: "Corner cafe", amount: "-6.00")
 
