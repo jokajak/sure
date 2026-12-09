@@ -6,7 +6,7 @@ class Import::OfxImportFlowTest < ActionDispatch::IntegrationTest
     @account = accounts(:depository)
   end
 
-  test "selects OFX or QFX in the existing wizard and saves only on confirm" do
+  test "uploads, cleans and confirms an OFX file in the import wizard" do
     get new_import_url
     assert_response :success
     assert_select 'form[action*="OfxImport"]'
@@ -22,8 +22,12 @@ class Import::OfxImportFlowTest < ActionDispatch::IntegrationTest
 
     assert_no_difference "@account.entries.count" do
       upload(import, @account)
-      assert_redirected_to import_url(import)
+      assert_redirected_to import_clean_url(import)
       follow_redirect!
+      assert_response :success
+      assert_select "input[value='Coffee & Tea']"
+
+      get import_url(import)
       assert_match "0 transactions already imported", response.body
     end
 

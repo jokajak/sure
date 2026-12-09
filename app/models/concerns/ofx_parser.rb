@@ -14,17 +14,28 @@ module OfxParser
   module_function
 
   def parse(bytes, max_rows:)
+    read(normalize(bytes), max_rows: max_rows)
+  end
+
+  # Decodes an upload and converts OFX 1.x SGML to XML, so the stored copy is
+  # UTF-8 XML that read can parse again without the original header.
+  def normalize(bytes)
     text = utf8(bytes)
     raise Error, :invalid_file if text.match?(/<!DOCTYPE|<!ENTITY/i)
+    return text unless text.match?(/\A\s*OFXHEADER\s*:/i)
 
-    if text.match?(/\A\s*OFXHEADER\s*:/i)
-      root_at = text.index(/<OFX\s*>/i)
-      raise Error, :invalid_file unless root_at
+    root_at = text.index(/<OFX\s*>/i)
+    raise Error, :invalid_file unless root_at
 
-      text = sgml_to_xml(text[root_at..])
-    end
+    sgml_to_xml(text[root_at..])
+  rescue EncodingError
+    raise Error, :invalid_file
+  end
 
-    document = Nokogiri::XML(text, nil, "UTF-8") { |config| config.strict.nonet }
+  def read(xml, max_rows:)
+    raise Error, :invalid_file if xml.match?(/<!DOCTYPE|<!ENTITY/i)
+
+    document = Nokogiri::XML(xml, nil, "UTF-8") { |config| config.strict.nonet }
     raise Error, :invalid_file unless document.root&.name == "OFX"
 
     banks = document.xpath("/OFX/BANKMSGSRSV1/STMTTRNRS/STMTRS")
@@ -56,12 +67,12 @@ module OfxParser
       raise Error, :invalid_transaction unless raw_amount.match?(/\A[+-]?(?:\d{1,15}(?:\.\d{0,4})?|\.\d{1,4})\z/)
 
       # The destination account scopes the entry index. The source account ID
-      # scopes the bank's FITID without storing bank identifiers in Sure.
+      # scopes the bank's FITID, which banks only keep unique per account.
       external_id = Digest::SHA256.hexdigest(JSON.generate([ kind, account_id, fitid ]))
       row = {
         "external_id" => external_id,
         "date" => Date.strptime(date, "%Y%m%d").iso8601,
-        "amount" => (-BigDecimal(raw_amount)).to_s("F"),
+        "amount" => BigDecimal(raw_amount).to_s("F"),
         "name" => value(record, "NAME"),
         "notes" => value(record, "MEMO")
       }

@@ -4,7 +4,7 @@
 
 <% previous_path = case @import
   when PdfImport then imports_path
-  when OfxImport then @import.configuration_locked? ? imports_path : import_upload_path(@import)
+  when OfxImport then @import.configuration_locked? ? imports_path : import_clean_path(@import)
   when MonarchImport then import_configuration_path(@import)
   else import_confirm_path(@import)
 end %>

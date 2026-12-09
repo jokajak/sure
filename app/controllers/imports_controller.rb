@@ -64,8 +64,6 @@ class ImportsController < ApplicationController
   rescue Import::MaxRowCountExceededError
     redirect_back_or_to import_path(@import), alert: t(".max_rows_exceeded", max: @import.max_row_count)
   rescue Import::InvalidRowDataError => error
-    return redirect_to import_path(@import), alert: error.message if @import.is_a?(OfxImport)
-
     redirect_to import_clean_path(@import, view: "errors"), alert: error.message
   end
 

@@ -6,15 +6,40 @@ class OfxImportTest < ActiveSupport::TestCase
     @family = @account.family
   end
 
-  test "deduplicates overlap by FITID but preserves identical purchases with distinct IDs" do
+  test "stages the statement as editable rows with the bank's sign" do
+    import = stage(file_fixture("imports/bank.ofx").read)
+
+    assert_equal 2, import.rows_count
+    assert import.cleaned?
+    assert import.publishable?
+    assert_equal [ "-5.25", "-5.25" ], import.rows.ordered.pluck(:amount)
+    assert_equal BigDecimal("5.25"), import.rows.ordered.first.signed_amount
+    assert_equal "Coffee & Tea", import.rows.ordered.first.name
+    assert_equal({ transactions: 2 }, import.dry_run)
+  end
+
+  test "imports edited rows and keeps the bank transaction id" do
+    import = stage(file_fixture("imports/bank.ofx").read)
+    import.rows.ordered.first.update!(name: "Corner cafe", amount: "-6.00")
+
+    import.import!
+
+    entry = import.entries.find_by!(name: "Corner cafe")
+    assert_equal BigDecimal("6.00"), entry.amount
+    assert_equal OfxImport::SOURCE, entry.source
+    assert entry.external_id.present?
+  end
+
+  test "skips transactions already imported by FITID but preserves identical purchases with distinct IDs" do
     source = file_fixture("imports/bank.ofx").read
     original = stage(source.sub(%r{<STMTTRN>.*?</STMTTRN>}m, ""))
     overlap = stage(source)
-    assert_equal({ new: 2, existing: 0, conflicts: 0 }, overlap.review)
+    assert_equal 0, overlap.already_imported_count
 
     assert_difference "@account.entries.count", 2 do
       original.import!
-      assert_equal({ new: 1, existing: 1, conflicts: 0 }, overlap.review)
+      assert_equal 1, overlap.already_imported_count
+      assert_equal({ transactions: 1 }, overlap.dry_run)
       overlap.import!
     end
 
@@ -23,17 +48,22 @@ class OfxImportTest < ActiveSupport::TestCase
     assert_equal BigDecimal("5.25"), overlap.entries.sole.amount
   end
 
-  test "reports changed or missing transaction ids without silent writes" do
+  test "an edited existing entry does not block an overlapping import" do
     source = file_fixture("imports/bank.ofx").read
-    stage(source).import!
-    changed = stage(source.sub("-5.25", "-7.25"))
-    assert_equal({ new: 0, existing: 1, conflicts: 1 }, changed.review)
-    assert_not changed.publishable?
+    first = stage(source)
+    first.import!
+    first.entries.first.update!(amount: 99)
+
+    overlap = stage(source)
+    assert overlap.publishable?
     assert_no_difference "@account.entries.count" do
-      assert_raises(Import::InvalidRowDataError) { changed.import! }
+      overlap.import!
     end
+  end
+
+  test "rejects a file with a missing transaction id" do
     error = assert_raises(OfxParser::Error) do
-      stage(source.sub("<FITID>synthetic-1", ""))
+      stage(file_fixture("imports/bank.ofx").read.sub("<FITID>synthetic-1", ""))
     end
     assert_equal "missing_id", error.message
   end

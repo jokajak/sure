@@ -113,8 +113,6 @@ class Import < ApplicationRecord
     family_imports = where(family_id: user.family_id)
     family_imports.where(account_statement_id: nil)
       .or(family_imports.where(account_statement_id: AccountStatement.viewable_by(user).select(:id)))
-      .where("imports.type != ? OR imports.account_id IS NULL OR imports.account_id IN (?)",
-        "OfxImport", Account.accessible_by(user).select(:id))
   }
 
   enum :status, {

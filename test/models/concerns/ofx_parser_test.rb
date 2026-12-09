@@ -10,10 +10,10 @@ class OfxParserTest < Minitest::Test
 
     assert_equal "Depository", bank.fetch("kind")
     assert_equal "CreditCard", card.fetch("kind")
-    assert_equal [ "5.25", "5.25" ], bank.fetch("transactions").map { |row| row.fetch("amount") }
+    assert_equal [ "-5.25", "-5.25" ], bank.fetch("transactions").map { |row| row.fetch("amount") }
     assert_equal 2, bank.fetch("transactions").map { |row| row.fetch("external_id") }.uniq.size
     assert_equal "Coffee & Tea", bank.fetch("transactions").first.fetch("name")
-    assert_equal "-10.5", card.fetch("transactions").first.fetch("amount")
+    assert_equal "10.5", card.fetch("transactions").first.fetch("amount")
   end
 
   def test_identical_duplicate_and_conflicting_fitids
@@ -22,6 +22,14 @@ class OfxParserTest < Minitest::Test
 
     error = assert_raises(OfxParser::Error) { parse(file.sub("-5.25", "-1.25")) }
     assert_equal "conflicting_id", error.message
+  end
+
+  def test_normalized_sgml_reads_without_its_header
+    xml = OfxParser.normalize(File.binread(File.join(FIXTURES, "bank.ofx")))
+
+    assert_match(/\A<OFX>/, xml)
+    assert_equal Encoding::UTF_8, xml.encoding
+    assert_equal parse(File.binread(File.join(FIXTURES, "bank.ofx"))), OfxParser.read(xml, max_rows: 10)
   end
 
   def test_rejects_doctype

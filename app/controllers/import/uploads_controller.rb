@@ -115,7 +115,7 @@ class Import::UploadsController < ApplicationController
 
       destination = OfxImport.destination_accounts(Current.user).find_by(id: import_account_id)
       @import.stage!(file: upload_params[:import_file], destination: destination)
-      redirect_to import_path(@import)
+      redirect_to import_clean_path(@import)
     rescue OfxParser::Error => error
       flash.now[:alert] = t("imports.ofx.errors.#{error.message}")
       render :show, status: :unprocessable_entity

@@ -26,15 +26,11 @@
   <% end %>
 
   <% if import.is_a?(OfxImport) %>
-    <% review = import.review %>
     <%= render DS::Alert.new(
       variant: :info,
       title: t("imports.ofx.destination", account: import.account.name),
-      message: t("imports.ofx.already_imported", count: review[:existing])
+      message: t("imports.ofx.already_imported", count: import.already_imported_count)
     ) %>
-    <% if review[:conflicts] > 0 %>
-      <%= render DS::Alert.new(variant: :warning, title: t("imports.ofx.errors.conflicting_import")) %>
-    <% end %>
   <% end %>
 
   <% if import.is_a?(MonarchImport) %>
