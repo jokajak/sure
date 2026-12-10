@@ -1,7 +1,7 @@
-<%# locals: (type:, label:, icon_name: nil, icon_bg_class: nil, icon_text_class: nil, enabled:, disabled_message: nil, button_class: "flex items-center justify-between p-4 group cursor-pointer w-full", image: nil) %>
+<%# locals: (type:, label:, icon_name: nil, icon_bg_class: nil, icon_text_class: nil, enabled:, disabled_message: nil, button_class: "flex items-center justify-between p-4 group cursor-pointer w-full", image: nil, href: nil) %>
 <li>
   <% if enabled %>
-    <%= button_to imports_path(import: { type: type }), class: button_class, data: { turbo: false } do %>
+    <% content = capture do %>
       <div class="flex items-center gap-2">
         <% if image %>
           <%= image_tag(image, alt: "#{label} logo", class: "w-8 h-8 rounded-md") %>
@@ -13,6 +13,11 @@
         <span class="text-sm text-primary group-hover:text-secondary"><%= label %></span>
       </div>
       <%= icon("chevron-right") %>
+    <% end %>
+    <% if href %>
+      <%= link_to content, href, class: button_class, data: { turbo_frame: "_top" } %>
+    <% else %>
+      <%= button_to content, imports_path(import: { type: type }), class: button_class, data: { turbo: false } %>
     <% end %>
   <% else %>
     <div class="flex items-center justify-between p-4 w-full opacity-50 cursor-not-allowed" aria-disabled="true">

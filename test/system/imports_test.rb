@@ -16,9 +16,7 @@ class ImportsTest < ApplicationSystemTestCase
     click_on "Raw Data"
     click_on "Import transactions"
 
-    within_testid("import-tabs") do
-      click_on "Copy & Paste"
-    end
+    click_on "Copy & Paste CSV"
 
     fill_in "import[raw_file_str]", with: file_fixture("imports/transactions.csv").read
 

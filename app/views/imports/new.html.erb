@@ -210,9 +210,10 @@
               </li>
             <% end %>
 
-            <% if params[:type].nil? || params[:type].in?(%w[TransactionImport OfxImport]) %>
+            <% if params[:type].nil? %>
               <%= render "imports/import_option",
                 type: "TransactionImport",
+                href: new_import_path(type: "TransactionImport"),
                 icon_name: "file-spreadsheet",
                 icon_bg_class: "bg-indigo-500/5",
                 icon_text_class: "text-indigo-500",

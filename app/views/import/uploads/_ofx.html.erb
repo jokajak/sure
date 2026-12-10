@@ -1,22 +1,28 @@
-<%# locals: (import:, embedded: false) %>
+<%# locals: (import:) %>
 <% destinations = OfxImport.destination_accounts(Current.user).alphabetically.pluck(:name, :id) %>
-<div class="space-y-4 mx-auto max-w-md">
+<div class="space-y-4 mx-auto max-w-md"
+     data-controller="drag-and-drop-import"
+     data-drag-and-drop-import-extensions-value='<%= %w[.ofx .qfx].to_json %>'
+     data-drag-and-drop-import-mime-type-value=""
+     data-drag-and-drop-import-submit-value="false"
+     data-drag-and-drop-import-invalid-file-message-value="<%= t("imports.ofx.errors.missing_file") %>">
+  <%= render "imports/drag_drop_overlay", title: t("imports.ofx.drop_title"), subtitle: t("imports.ofx.drop_subtitle") %>
+
   <div class="text-center space-y-2">
-    <% unless embedded %>
-      <h1 class="text-3xl text-primary font-medium"><%= t("imports.ofx.title") %></h1>
-    <% end %>
+    <h1 class="text-3xl text-primary font-medium"><%= t("imports.ofx.title") %></h1>
     <p class="text-secondary text-sm"><%= t("imports.ofx.description") %></p>
   </div>
 
   <% if destinations.empty? %>
     <p class="text-sm text-secondary"><%= t("imports.ofx.requires_account") %></p>
   <% else %>
-    <%= styled_form_with model: import, scope: :import, url: import_upload_path(import, tab: ("ofx-upload" if embedded)), multipart: true, class: "space-y-4" do |form| %>
+    <%= styled_form_with model: import, scope: :import, url: import_upload_path(import), multipart: true, class: "space-y-4", data: { drag_and_drop_import_target: "form" } do |form| %>
       <%= form.select :account_id,
           destinations,
-          { label: t("imports.ofx.account"), include_blank: true },
+          { label: t("imports.ofx.account"), include_blank: true, selected: @ofx_account_id || import.account_id },
           required: true %>
-      <%= form.file_field :import_file, id: "import_import_file_ofx", accept: ".ofx,.qfx", required: true, label: t("imports.ofx.file") %>
+      <%= form.file_field :import_file, accept: ".ofx,.qfx", required: true,
+          label: t("imports.ofx.file"), disabled: import.configuration_locked?, data: { drag_and_drop_import_target: "input" } %>
       <%= form.submit t("imports.ofx.preview"), disabled: import.configuration_locked? %>
     <% end %>
   <% end %>

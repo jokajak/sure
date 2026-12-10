@@ -33,4 +33,39 @@ class DragAndDropImportTest < ApplicationSystemTestCase
     # Redirect lands on configuration step; flash may not be visible in CI
     assert_text "Configure your import"
   end
+
+  test "dropping on Paste CSV cancels browser navigation without starting an upload" do
+    visit new_import_path(type: "TransactionImport")
+    click_on "Copy & Paste CSV"
+    assert_selector "textarea[name='import[raw_file_str]']"
+
+    assert drop_file("transactions.csv", "text/csv")
+    assert_selector "textarea[name='import[raw_file_str]']"
+    assert_equal 0, evaluate_script("document.querySelector('#import_import_file_csv').files.length")
+  end
+
+  test "dropping a QFX selects it in the OFX wizard without starting an import" do
+    visit new_import_path(type: "TransactionImport")
+    click_on "Upload OFX or QFX"
+    assert_selector "#import_import_file"
+
+    assert drop_file("CARD.QFX", "application/octet-stream")
+    assert_equal "CARD.QFX", evaluate_script("document.querySelector('#import_import_file').files[0].name")
+    assert_button "Preview import"
+  end
+
+  private
+    def drop_file(name, type)
+      evaluate_script(<<~JS, name, type)
+        (() => {
+          const dataTransfer = new DataTransfer()
+          dataTransfer.items.add(new File(["synthetic"], arguments[0], { type: arguments[1] }))
+          const dragover = new DragEvent("dragover", { dataTransfer, bubbles: true, cancelable: true })
+          const drop = new DragEvent("drop", { dataTransfer, bubbles: true, cancelable: true })
+          document.dispatchEvent(dragover)
+          document.dispatchEvent(drop)
+          return dragover.defaultPrevented && drop.defaultPrevented
+        })()
+      JS
+    end
 end

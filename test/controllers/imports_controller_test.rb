@@ -118,7 +118,7 @@ class ImportsControllerTest < ActionDispatch::IntegrationTest
 
     assert_response :success
     assert_select "button", text: "Import accounts"
-    assert_select "button", text: "Import transactions", count: 0
+    assert_select "a", text: "Import transactions", count: 0
     assert_select "button", text: "Import investments", count: 0
     assert_select "button", text: "Import from Mint", count: 1
     assert_select "button", text: "Import from Actual Budget", count: 1

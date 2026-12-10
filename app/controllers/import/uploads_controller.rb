@@ -25,7 +25,7 @@ class Import::UploadsController < ApplicationController
   end
 
   def update
-    if @import.is_a?(OfxImport) || (@import.is_a?(TransactionImport) && params[:tab] == "ofx-upload")
+    if @import.is_a?(OfxImport)
       handle_ofx_upload
     elsif @import.is_a?(QifImport)
       handle_qif_upload
@@ -113,35 +113,13 @@ class Import::UploadsController < ApplicationController
         redirect_to import_path(@import), alert: t("accounts.not_authorized") and return
       end
 
-      destination = OfxImport.destination_accounts(Current.user).find_by(id: import_account_id)
-      file = upload_params[:import_file]
-      ofx_import = if @import.is_a?(OfxImport)
-        @import.stage!(file: file, destination: destination)
-        @import
-      else
-        stage_ofx_from_transaction_import(file: file, destination: destination)
-      end
-
-      redirect_to import_clean_path(ofx_import)
+      @ofx_account_id = import_account_id
+      destination = OfxImport.destination_accounts(Current.user).find_by(id: @ofx_account_id)
+      @import.stage!(file: upload_params[:import_file], destination: destination)
+      redirect_to import_clean_path(@import)
     rescue OfxParser::Error => error
       flash.now[:alert] = t("imports.ofx.errors.#{error.message}", default: t("imports.ofx.errors.invalid_file"))
       render :show, status: :unprocessable_entity
-    end
-
-    def stage_ofx_from_transaction_import(file:, destination:)
-      @import.with_lock do
-        raise OfxParser::Error, :locked unless @import.pending?
-
-        ofx_import = @import.family.imports.create!(type: "OfxImport")
-        ofx_import.stage!(file: file, destination: destination)
-
-        # Remove the empty wizard placeholder, but keep any existing CSV draft.
-        if !@import.uploaded? && @import.rows_count.zero? && @import.import_session_id.nil? && !@import.data_committed?
-          @import.destroy!
-        end
-
-        ofx_import
-      end
     end
 
     def handle_qif_upload

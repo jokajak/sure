@@ -1,0 +1,32 @@
+<%= content_for :previous_path, new_import_path %>
+
+<div class="space-y-4 mx-auto max-w-md" data-controller="drag-and-drop-import">
+  <div class="text-center space-y-2">
+    <h1 class="text-3xl text-primary font-medium"><%= t("imports.new.import_transactions") %></h1>
+    <p class="text-secondary text-sm"><%= t(".description") %></p>
+  </div>
+
+  <% csv_available = accessible_accounts.exists? %>
+  <% ofx_available = OfxImport.destination_accounts(Current.user).exists? %>
+  <div class="space-y-3">
+    <%= button_to t(".upload_csv"), imports_path,
+          params: { import: { type: "TransactionImport", account_id: @account&.id } },
+          class: "w-full p-3 rounded-lg bg-container-inset text-primary disabled:opacity-50",
+          disabled: !csv_available, data: { turbo: false } %>
+    <%= button_to t(".paste_csv"), imports_path,
+          params: { import: { type: "TransactionImport", account_id: @account&.id, upload_method: "paste" } },
+          class: "w-full p-3 rounded-lg bg-container-inset text-primary disabled:opacity-50",
+          disabled: !csv_available, data: { turbo: false } %>
+    <%= button_to t(".upload_ofx"), imports_path,
+          params: { import: { type: "OfxImport", account_id: @account&.id } },
+          class: "w-full p-3 rounded-lg bg-container-inset text-primary disabled:opacity-50",
+          disabled: !ofx_available, data: { turbo: false } %>
+  </div>
+
+  <% unless csv_available %>
+    <p class="text-sm text-secondary"><%= t("imports.new.requires_account") %></p>
+  <% end %>
+  <% unless ofx_available %>
+    <p class="text-sm text-secondary"><%= t("imports.ofx.requires_account") %></p>
+  <% end %>
+</div>
