@@ -96,6 +96,7 @@ class Import::OfxImportFlowTest < ActionDispatch::IntegrationTest
     assert_no_difference "OfxImport.count" do
       patch import_upload_url(csv, tab: "ofx-upload"), params: { import: {
         raw_file_str: "Date,Amount\n2026-01-01,1\n",
+        col_sep: ",",
         account_id: @account.id
       } }
     end
