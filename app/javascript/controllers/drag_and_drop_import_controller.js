@@ -3,6 +3,14 @@ import { Controller } from "@hotwired/stimulus"
 export default class extends Controller {
   static targets = ["input", "form", "overlay"]
 
+  static values = {
+    requireVisibleForm: Boolean,
+    extensions: { type: Array, default: [".csv"] },
+    mimeType: { type: String, default: "text/csv" },
+    submit: { type: Boolean, default: true },
+    invalidFileMessage: { type: String, default: "Please upload a valid CSV file." }
+  }
+
   dragDepth = 0
 
   connect() {
@@ -27,6 +35,8 @@ export default class extends Controller {
 
   dragEnter(event) {
     event.preventDefault()
+    if (!this.canDrop) return
+
     this.dragDepth++
     if (this.dragDepth === 1) {
       this.overlayTarget.classList.remove("hidden")
@@ -39,27 +49,37 @@ export default class extends Controller {
 
   dragLeave(event) {
     event.preventDefault()
-    this.dragDepth--
-    if (this.dragDepth <= 0) {
-      this.dragDepth = 0
-      this.overlayTarget.classList.add("hidden")
-    }
+    if (--this.dragDepth <= 0) this.resetOverlay()
   }
 
   drop(event) {
     event.preventDefault()
-    this.dragDepth = 0
-    this.overlayTarget.classList.add("hidden")
+    this.resetOverlay()
 
-    if (event.dataTransfer.files.length > 0) {
-      const file = event.dataTransfer.files[0]
-      // Simple validation
-      if (file.type === "text/csv" || file.name.toLowerCase().endsWith(".csv")) {
-        this.inputTarget.files = event.dataTransfer.files
-        this.formTarget.requestSubmit()
-      } else {
-        alert("Please upload a valid CSV file.")
-      }
+    if (!this.canDrop) return
+
+    const files = event.dataTransfer.files
+    if (files.length === 0) return
+
+    const file = files[0]
+    const name = file.name.toLowerCase()
+    if (!((this.mimeTypeValue && file.type === this.mimeTypeValue) ||
+      this.extensionsValue.some(extension => name.endsWith(extension)))) {
+      alert(this.invalidFileMessageValue)
+      return
     }
+
+    this.inputTarget.files = files
+    if (this.submitValue) this.formTarget.requestSubmit()
+  }
+
+  get canDrop() {
+    return this.hasOverlayTarget && this.hasFormTarget && this.hasInputTarget && !this.inputTarget.disabled &&
+      (!this.requireVisibleFormValue || this.formTarget.getClientRects().length > 0)
+  }
+
+  resetOverlay() {
+    this.dragDepth = 0
+    if (this.hasOverlayTarget) this.overlayTarget.classList.add("hidden")
   }
 }

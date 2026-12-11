@@ -2,7 +2,13 @@
   <%= render "imports/nav", import: @import %>
 <% end %>
 
-<%= content_for :previous_path, imports_path %>
+<% previous_path = if @import.is_a?(TransactionImport) || @import.is_a?(OfxImport)
+  new_import_path(type: "TransactionImport", account_id: @import.account_id)
+else
+  imports_path
+end %>
+
+<%= content_for :previous_path, previous_path %>
 
 <% if @import.is_a?(SureImport) %>
   <div class="space-y-4" data-controller="drag-and-drop-import">
@@ -123,7 +129,7 @@
 
 <% else %>
   <%# ── Standard CSV upload ── %>
-  <div class="space-y-4" data-controller="drag-and-drop-import">
+  <div class="space-y-4" data-controller="drag-and-drop-import" data-drag-and-drop-import-require-visible-form-value="true">
     <!-- Overlay -->
     <%= render "imports/drag_drop_overlay", title: t(".drop_csv_title"), subtitle: t(".drop_csv_subtitle") %>
 

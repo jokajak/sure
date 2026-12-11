@@ -112,6 +112,11 @@ class ImportsController < ApplicationController
   end
 
   def new
+    if params[:type].in?(%w[TransactionImport OfxImport])
+      @account = accessible_accounts.find_by(id: params[:account_id])
+      return render :transaction_format, layout: "imports"
+    end
+
     @pending_import = viewable_imports.ordered.pending.first
     @document_upload_extensions = document_upload_supported_extensions
     @failed_documents = Current.family.family_documents.failed_uploads_by(Current.user)
@@ -151,7 +156,8 @@ class ImportsController < ApplicationController
     type = "TransactionImport" unless Import::TYPES.include?(type)
 
     if type == "OfxImport"
-      import = Current.family.imports.create!(type: type)
+      account = OfxImport.destination_accounts(Current.user).find_by(id: params.dig(:import, :account_id))
+      import = Current.family.imports.create!(type: type, account: account)
       return redirect_to import_upload_path(import)
     end
 
@@ -182,6 +188,8 @@ class ImportsController < ApplicationController
       import.save!
 
       redirect_to import_configuration_path(import), notice: t("imports.create.csv_uploaded")
+    elsif import.is_a?(TransactionImport) && params.dig(:import, :upload_method) == "paste"
+      redirect_to import_upload_path(import, tab: "csv-paste")
     else
       redirect_to import_upload_path(import)
     end

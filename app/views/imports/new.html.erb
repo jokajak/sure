@@ -210,26 +210,16 @@
               </li>
             <% end %>
 
-            <% if params[:type].nil? || params[:type] == "TransactionImport" %>
+            <% if params[:type].nil? %>
               <%= render "imports/import_option",
                 type: "TransactionImport",
+                href: new_import_path(type: "TransactionImport"),
                 icon_name: "file-spreadsheet",
                 icon_bg_class: "bg-indigo-500/5",
                 icon_text_class: "text-indigo-500",
                 label: t(".import_transactions"),
                 enabled: has_accounts,
                 disabled_message: requires_account_message %>
-            <% end %>
-
-            <% if params[:type].nil? || params[:type] == "OfxImport" %>
-              <%= render "imports/import_option",
-                type: "OfxImport",
-                icon_name: "file-text",
-                icon_bg_class: "bg-container-inset",
-                icon_text_class: "text-secondary",
-                label: t("imports.ofx.title"),
-                enabled: OfxImport.destination_accounts(Current.user).exists?,
-                disabled_message: t("imports.ofx.requires_account") %>
             <% end %>
 
             <% if params[:type].nil? || params[:type] == "TradeImport" %>

@@ -113,7 +113,8 @@ class Import::UploadsController < ApplicationController
         redirect_to import_path(@import), alert: t("accounts.not_authorized") and return
       end
 
-      destination = OfxImport.destination_accounts(Current.user).find_by(id: import_account_id)
+      @ofx_account_id = import_account_id
+      destination = OfxImport.destination_accounts(Current.user).find_by(id: @ofx_account_id)
       @import.stage!(file: upload_params[:import_file], destination: destination)
       redirect_to import_clean_path(@import)
     rescue OfxParser::Error => error
