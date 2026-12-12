@@ -26,6 +26,7 @@
   <% end %>
 
   <% if import.is_a?(OfxImport) %>
+    <%= render "imports/ofx_type_warning", import: import %>
     <%= render DS::Alert.new(
       variant: :info,
       title: t("imports.ofx.destination", account: import.account.name),
