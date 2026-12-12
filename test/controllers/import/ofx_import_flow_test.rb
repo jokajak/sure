@@ -112,6 +112,26 @@ class Import::OfxImportFlowTest < ActionDispatch::IntegrationTest
     assert_select "input[value='Credit line draw']"
   end
 
+  test "imports a credit-line OFX into a selected credit card without a warning" do
+    card = accounts(:credit_card)
+    import = start_ofx(card)
+
+    upload(import, card, "credit-line.ofx")
+    assert_redirected_to import_clean_url(import)
+    follow_redirect!
+    refute_includes response.body, "Account types differ"
+    assert_select "input[value='Credit line draw']"
+
+    get import_url(import)
+    assert_response :success
+    refute_includes response.body, "Account types differ"
+
+    assert_difference "card.entries.count", 2 do
+      perform_enqueued_jobs(only: ImportJob) { post publish_import_url(import) }
+    end
+    assert import.reload.complete?
+  end
+
   test "QFX uses a separate draft and leaves existing CSV imports alone" do
     csv = TransactionImport.create!(family: @user.family, raw_file_str: "Date,Amount\n2026-01-01,1\n")
     card = accounts(:credit_card)
