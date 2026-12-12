@@ -12,6 +12,8 @@ module OfxParser
 
   SGML_SCALARS = %w[ACCTID ACCTTYPE BANKID BRANCHID CHECKNUM CODE CORRECTACTION CORRECTFITID CURDEF DTASOF DTEND DTPOSTED DTSTART DTUSER FID FITID INTU.BID LANGUAGE MEMO NAME ORG REFNUM SEVERITY TRNAMT TRNTYPE TRNUID].freeze
 
+  BANK_ACCOUNT_TYPES = %w[CHECKING SAVINGS MONEYMRKT CD CREDITLINE].freeze
+
   module_function
 
   def parse(bytes, max_rows:)
@@ -46,6 +48,14 @@ module OfxParser
     kind = cards.empty? ? "Depository" : "CreditCard"
     statement = banks.first || cards.first
     source = statement.at_xpath(kind == "CreditCard" ? "./CCACCTFROM" : "./BANKACCTFROM")
+    # Keep the statement kind used by existing FITID hashes separate from the
+    # account type advertised by the bank.
+    bank_type = value(source, "ACCTTYPE").upcase
+    account_type = if kind == "CreditCard"
+      "credit_card"
+    elsif BANK_ACCOUNT_TYPES.include?(bank_type)
+      bank_type.downcase
+    end
     account_id = value(source, "ACCTID")
     currency = value(statement, "CURDEF").upcase
     raise Error, :invalid_file if account_id.empty? || !currency.match?(/\A[A-Z]{3}\z/)
@@ -86,7 +96,7 @@ module OfxParser
       row
     end.compact
 
-    { "kind" => kind, "currency" => currency, "transactions" => transactions }
+    { "kind" => kind, "account_type" => account_type, "currency" => currency, "transactions" => transactions }.compact
   rescue Nokogiri::XML::SyntaxError, EncodingError
     raise Error, :invalid_file
   rescue Date::Error, ArgumentError

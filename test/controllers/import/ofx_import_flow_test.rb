@@ -67,6 +67,7 @@ class Import::OfxImportFlowTest < ActionDispatch::IntegrationTest
 
   test "a failed upload keeps the OFX draft and selected destination" do
     card = accounts(:credit_card)
+    card.update!(currency: "CAD")
     import = start_ofx(@account)
 
     assert_no_difference "Import.count" do
@@ -75,8 +76,40 @@ class Import::OfxImportFlowTest < ActionDispatch::IntegrationTest
 
     assert_response :unprocessable_entity
     assert_not import.reload.uploaded?
+    assert_includes response.body, "The file and destination account use different currencies"
     assert_select "option[selected][value=?]", card.id
     assert_select "form[action=?]", import_upload_path(import)
+  end
+
+  test "shows a nonblocking warning at preview and confirmation for a mismatched type" do
+    card = accounts(:credit_card)
+    import = start_ofx(card)
+    upload(import, card)
+    assert_redirected_to import_clean_url(import)
+    follow_redirect!
+    assert_includes response.body, "Account types differ"
+    assert_includes response.body, "The file reports a checking account"
+
+    get import_url(import)
+    assert_includes response.body, "Account types differ"
+
+    assert_difference "card.entries.count", 2 do
+      perform_enqueued_jobs(only: ImportJob) { post publish_import_url(import) }
+    end
+    assert import.reload.complete?
+  end
+
+  test "imports a credit-line OFX into an existing liability account without a warning" do
+    liability = accounts(:other_liability)
+    import = start_ofx(liability)
+    follow_redirect!
+    assert_select "option[selected][value=?]", liability.id
+
+    upload(import, liability, "credit-line.ofx")
+    assert_redirected_to import_clean_url(import)
+    follow_redirect!
+    refute_includes response.body, "Account types differ"
+    assert_select "input[value='Credit line draw']"
   end
 
   test "QFX uses a separate draft and leaves existing CSV imports alone" do

@@ -1,0 +1,4 @@
+<%# locals: (import:) %>
+<% if (warning = import.account_type_warning) %>
+  <%= render DS::Alert.new(variant: :warning, title: t("imports.ofx.type_warning.title"), message: warning) %>
+<% end %>

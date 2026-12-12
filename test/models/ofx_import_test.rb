@@ -24,7 +24,7 @@ class OfxImportTest < ActiveSupport::TestCase
       import = stage(file_fixture("imports/#{fixture}").read, destination).reload
 
       assert_nil import.raw_file_str
-      assert_equal %w[currency external_ids kind], import.extracted_data.keys.sort
+      assert_equal %w[account_type currency external_ids kind], import.extracted_data.keys.sort
       ids = import.extracted_data.fetch("external_ids")
       assert_equal import.rows_count, ids.size
       ids.each { |id| assert_match(/\A[0-9a-f]{64}\z/, id) }
@@ -94,6 +94,51 @@ class OfxImportTest < ActiveSupport::TestCase
     import.import!
     assert_equal BigDecimal("-10.50"), import.entries.sole.amount
     assert_equal "Store & Company", import.entries.sole.name
+  end
+
+  test "recognizes OFX deposit subtypes and warns on a checking versus savings mismatch" do
+    bank = file_fixture("imports/bank.ofx").read
+    { "CHECKING" => "checking", "SAVINGS" => "savings", "MONEYMRKT" => "money_market", "CD" => "cd" }.each do |source_type, subtype|
+      @account.accountable.update!(subtype: subtype)
+      match = stage(bank.sub("CHECKING", source_type))
+      assert_nil match.account_type_warning
+      assert match.publishable?
+    end
+
+    @account.accountable.update!(subtype: "savings")
+    mismatch = stage(bank)
+    assert_includes mismatch.account_type_warning, "a checking account"
+    assert_includes mismatch.account_type_warning, "Savings"
+    assert mismatch.publishable?
+  end
+
+  test "an unknown bank subtype neither changes FITIDs nor guesses that the account is checking" do
+    bank = file_fixture("imports/bank.ofx").read
+    @account.accountable.update!(subtype: "savings")
+    original = stage(bank)
+    unrecognized = stage(bank.sub("CHECKING", "VENDOR-TYPE"))
+    assert_nil unrecognized.account_type_warning
+    assert_equal original.extracted_data["external_ids"], unrecognized.extracted_data["external_ids"]
+  end
+
+  test "credit line draws and repayments import with the expected liability entry signs" do
+    credit_line = file_fixture("imports/credit-line.ofx").read
+    loan = accounts(:loan)
+    loan.accountable.update!(subtype: "line_of_credit")
+    liability = accounts(:other_liability)
+
+    [ loan, liability ].each do |destination|
+      import = stage(credit_line, destination)
+      assert_equal "creditline", import.extracted_data["account_type"]
+      assert_nil import.account_type_warning
+      assert import.publishable?
+      import.import!
+      assert_equal BigDecimal("100"), import.entries.find_by!(name: "Credit line draw").amount
+      assert_equal BigDecimal("-25"), import.entries.find_by!(name: "Credit line repayment").amount
+      assert_equal 2, stage(credit_line, destination).already_imported_count
+    end
+
+    assert_includes stage(credit_line).account_type_warning, "a line of credit"
   end
 
   private
