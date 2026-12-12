@@ -75,7 +75,7 @@ class OfxImport < Import
     when "credit_card"
       account.accountable_type == "CreditCard"
     when "creditline"
-      account.accountable_type == "OtherLiability" ||
+      account.accountable_type.in?(%w[CreditCard OtherLiability]) ||
         (account.accountable_type == "Loan" && account.subtype.in?(%w[line_of_credit home_equity]))
     else
       expected_subtype = BANK_SUBTYPES[type]
